@@ -1,0 +1,71 @@
+{
+  "platform": "Windows-10-10.0.19045-SP0",
+  "processor": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+  "cpu_count": 12,
+  "ram_gb": 15.9,
+  "python": "3.13.12",
+  "packages": {
+    "osmnx": "2.1.1",
+    "networkx": "3.7",
+    "tiktoken": "0.14.0",
+    "numpy": "2.5.4",
+    "pandas": "3.0.6",
+    "matplotlib": "3.11.2",
+    "pytest": "9.1.1"
+  },
+  "tokenizer": "o200k_base (tiktoken)",
+  "config": {
+    "seed": 2038,
+    "zones": [
+      "tec",
+      "corredor",
+      "centro"
+    ],
+    "ks": [
+      1,
+      2,
+      3,
+      4,
+      6
+    ],
+    "per_k": 10,
+    "reps": 5,
+    "methods": [
+      "B0",
+      "B1",
+      "B2",
+      "B3",
+      "M",
+      "M+",
+      "REF"
+    ],
+    "budgets": [
+      null,
+      2000,
+      1000,
+      500
+    ],
+    "hk_ks": [
+      2,
+      4,
+      6,
+      8,
+      10,
+      12
+    ],
+    "quick": {
+      "zones": [
+        "tec",
+        "corredor"
+      ],
+      "per_k": 2,
+      "reps": 2,
+      "hk_ks": [
+        2,
+        4,
+        6,
+        8
+      ]
+    }
+  }
+}
