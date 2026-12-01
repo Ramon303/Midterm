@@ -86,8 +86,20 @@ def chains(road, edges, terminals, contract=True):
     return out
 
 
-def serialize(road, edges, s, t, pois, route=None, fmt="lista", contract=True):
-    """Texto que recibe el LLM. Los ids OSM (10 dígitos) se renombran a ids locales cortos."""
+def route_street_names(road, route):
+    """Nombres de calle a lo largo de la ruta, sin repetir consecutivos."""
+    out = []
+    for e in zip(route, route[1:]):
+        if not out or out[-1] != road.name[e]:
+            out.append(road.name[e])
+    return out
+
+
+def serialize(road, edges, s, t, pois, route=None, fmt="lista", contract=True, route_names=True):
+    """Texto que recibe el LLM. Los ids OSM (10 dígitos) se renombran a ids locales cortos.
+    route_names=True agrega la ruta como secuencia de nombres de calle ('calles_ruta:'). La prueba piloto
+    del M4 mostró que, solo con ids ('ruta:0>17>5'), un LLM de 7B no logra traducir la ruta a calles
+    (fidelidad 0%); con los nombres cuesta unos tokens más y el LLM solo tiene que seguirla."""
     terminals = [s, t] + list(pois)
     ch = chains(road, edges, set(terminals), contract)
     ids = {n: i for i, n in enumerate(terminals)}
@@ -96,12 +108,16 @@ def serialize(road, edges, s, t, pois, route=None, fmt="lista", contract=True):
             ids.setdefault(n, len(ids))
     head = {"origen": 0, "destino": 1, "poi": list(range(2, 2 + len(pois)))}
     r = [ids[n] for n in route if n in ids] if route else None
+    names = route_street_names(road, route) if (route and route_names) else None
     if fmt == "json":
         calles = [{"calle": nm, "de": ids[n[0]], "a": ids[n[-1]], "doble": d, "seg": round(sec)}
                   for n, nm, d, sec in ch]
-        return json.dumps({**head, "ruta": r, "calles": calles}, ensure_ascii=False, separators=(",", ":"))
+        extra = {"calles_ruta": names} if names else {}
+        return json.dumps({**head, "ruta": r, **extra, "calles": calles}, ensure_ascii=False, separators=(",", ":"))
     lines = [f"O={head['origen']} D={head['destino']} P={','.join(map(str, head['poi']))}"]
     if r:
         lines.append("ruta:" + ">".join(map(str, r)))
+    if names:
+        lines.append("calles_ruta:" + " > ".join(names))
     lines += [f"{nm}|{ids[n[0]]}{'<>' if d else '>'}{ids[n[-1]]}|{round(sec)}" for n, nm, d, sec in ch]
     return "\n".join(lines)

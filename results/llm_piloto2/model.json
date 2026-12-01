@@ -1,0 +1,21 @@
+{
+  "model": "qwen2.5:7b",
+  "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+  "size_gb": 4.68,
+  "quantization": "Q4_K_M",
+  "ollama_version": "0.40.19",
+  "sampling": {
+    "temperatures": [
+      0.0,
+      0.7
+    ],
+    "reps": [
+      3,
+      5
+    ],
+    "top_p": 1.0,
+    "seeds_from": 2038,
+    "num_predict": 256,
+    "num_ctx": 4096
+  }
+}

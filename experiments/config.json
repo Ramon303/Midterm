@@ -1,11 +1,90 @@
 {
   "seed": 2038,
-  "zones": ["tec", "corredor", "centro"],
-  "ks": [1, 2, 3, 4, 6],
+  "zones": [
+    "tec",
+    "corredor",
+    "centro"
+  ],
+  "ks": [
+    1,
+    2,
+    3,
+    4,
+    6
+  ],
   "per_k": 10,
   "reps": 5,
-  "methods": ["B0", "B1", "B2", "B3", "M", "M+", "REF"],
-  "budgets": [null, 2000, 1000, 500],
-  "hk_ks": [2, 4, 6, 8, 10, 12],
-  "quick": {"zones": ["tec", "corredor"], "per_k": 2, "reps": 2, "hk_ks": [2, 4, 6, 8]}
+  "methods": [
+    "B0",
+    "B1",
+    "B2",
+    "B3",
+    "M",
+    "M+",
+    "REF"
+  ],
+  "budgets": [
+    null,
+    2000,
+    1000,
+    500
+  ],
+  "hk_ks": [
+    2,
+    4,
+    6,
+    8,
+    10,
+    12
+  ],
+  "quick": {
+    "zones": [
+      "tec",
+      "corredor"
+    ],
+    "per_k": 2,
+    "reps": 2,
+    "hk_ks": [
+      2,
+      4,
+      6,
+      8
+    ]
+  },
+  "llm": {
+    "model": "qwen2.5:7b",
+    "url": "http://localhost:11434",
+    "methods": [
+      "B0",
+      "B1",
+      "B3",
+      "M+",
+      "M+ids",
+      "REF"
+    ],
+    "b0_zones": [
+      "tec"
+    ],
+    "temperatures": [
+      0.0,
+      0.7
+    ],
+    "reps": [
+      2,
+      3
+    ],
+    "top_p": 1.0,
+    "seeds_from": 2038,
+    "num_predict": 400,
+    "num_ctx": 4096,
+    "num_ctx_large": 16384,
+    "precio_usd_por_millon": {
+      "entrada": null,
+      "salida": null
+    },
+    "reps_b0": [
+      1,
+      1
+    ]
+  }
 }

@@ -66,6 +66,42 @@
         6,
         8
       ]
+    },
+    "llm": {
+      "model": "qwen2.5:7b",
+      "url": "http://localhost:11434",
+      "methods": [
+        "B0",
+        "B1",
+        "B3",
+        "M+",
+        "M+ids",
+        "REF"
+      ],
+      "b0_zones": [
+        "tec"
+      ],
+      "temperatures": [
+        0.0,
+        0.7
+      ],
+      "reps": [
+        3,
+        5
+      ],
+      "top_p": 1.0,
+      "seeds_from": 2038,
+      "num_predict": 256,
+      "num_ctx": 4096,
+      "num_ctx_large": 16384,
+      "precio_usd_por_millon": {
+        "entrada": null,
+        "salida": null
+      },
+      "reps_b0": [
+        1,
+        1
+      ]
     }
   }
 }
