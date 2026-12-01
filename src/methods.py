@@ -1,24 +1,41 @@
 """Métodos comparados. Cada uno devuelve el texto que iría al prompt y, si aplica, la ruta.
 B0 grafo completo · B1 caminos mínimos concatenados en el orden de la consulta ·
-B2 recuperación local tipo RAG (corredor espacial) · M Steiner consciente de tokens + ruta ordenada."""
+B2 recuperación local tipo RAG (corredor espacial) · M Steiner consciente de tokens + ruta ordenada ·
+M+ = M con la ruta óptima agregada al subgrafo (L2) · REF solo la ruta óptima (referencia de calidad).
+Todos aceptan `forbidden`: aristas dirigidas prohibidas (restricciones C); se trabaja sobre G_C."""
 from math import cos, radians, inf
 
 from algorithms import (dijkstra, walk_back, undirected, steiner_mehlhorn, ordered_route,
-                        tree_to_directed, route_cost)
+                        tree_to_directed, route_cost, held_karp, restrict, normalize_query,
+                        needed_pairs)
 from serialize import serialize, count_tokens, edge_token_cost
 
 LAMBDAS = (0.0, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0)
 
 
-def b0_full(road, s, t, pois):
+NO_ROUTE = "SIN RUTA: con estas restricciones no existe un camino que conecte origen, POI y destino."
+
+
+def _infeasible():
+    return {"text": NO_ROUTE, "route": None, "edges": set(), "tree": set(), "lam": None,
+            "repairs": 0, "fits": True, "feasible": False}
+
+
+def b0_full(road, s, t, pois, forbidden=None):
+    road = restrict(road, forbidden)
+    pois = normalize_query(s, t, pois)
     return {"text": serialize(road, road.w.keys(), s, t, pois), "route": None, "edges": set(road.w)}
 
 
-def b1_concat(road, s, t, pois):
+def b1_concat(road, s, t, pois, forbidden=None):
     """Dijkstra tramo por tramo en el orden en que el usuario nombró los POI (sin optimizar el orden)."""
+    road = restrict(road, forbidden)
+    pois = normalize_query(s, t, pois)
     seq, route = [s] + list(pois) + [t], [s]
     for a, b in zip(seq, seq[1:]):
         dist, pred, _ = dijkstra(road.adj, [a], target=b)
+        if b not in dist:
+            return _infeasible()
         route += walk_back(pred, b)[1:]
     edges = set(zip(route, route[1:]))
     return {"text": serialize(road, edges, s, t, pois, route), "route": route, "edges": edges}
@@ -39,9 +56,11 @@ def _dist_to_segment(p, a, b, lat0):
     return (x * x + y * y) ** 0.5
 
 
-def b2_corridor(road, s, t, pois, delta=250.0):
+def b2_corridor(road, s, t, pois, delta=250.0, forbidden=None):
     """Recupera las calles a menos de delta metros de la poligonal s -> POI -> t (orden de la consulta).
     No garantiza conectividad: si el subgrafo no conecta los terminales la ruta es inválida."""
+    road = restrict(road, forbidden)
+    pois = normalize_query(s, t, pois)
     seq = [road.xy[n] for n in [s] + list(pois) + [t]]
     lat0 = seq[0][1]
     near = {n for n, p in road.xy.items()
@@ -52,17 +71,36 @@ def b2_corridor(road, s, t, pois, delta=250.0):
     return {"text": serialize(road, edges, s, t, pois), "route": route, "edges": edges}
 
 
-def m_steiner(road, s, t, pois, budget=inf, lambdas=LAMBDAS, tok=None):
+def m_steiner(road, s, t, pois, budget=inf, lambdas=LAMBDAS, tok=None, forbidden=None,
+              add_optimal=False):
     """Método propuesto. Barre λ en orden creciente y devuelve el primer resultado cuyo texto
-    cabe en el presupuesto B (el de menor λ, es decir, el que más prioriza el costo de ruta)."""
+    cabe en el presupuesto B (el de menor λ, es decir, el que más prioriza el costo de ruta).
+    Si ninguno cabe, devuelve el último con fits=False (el sistema lo reporta como fuera de presupuesto).
+    add_optimal=True es M+ (mejora L2): H' = T ∪ R*, con R* calculada aquí mismo sobre G_C, de modo
+    que su costo de cómputo se mide como parte del método. Garantiza ρ = 1."""
+    G = restrict(road, forbidden)
+    pois = normalize_query(s, t, pois)
     tok = tok or edge_token_cost(road)
+    extra = set()
+    if add_optimal:
+        _, opt = optimal_route(G, s, t, pois)
+        if opt is None:
+            return _infeasible()
+        extra = set(zip(opt, opt[1:]))
     out = None
     for lam in lambdas:
-        adj, wu = undirected(road, lam, tok)
-        tree = steiner_mehlhorn(adj, wu, [s, t, *pois])
-        route, _, sub, repairs = ordered_route(road, tree_to_directed(road, tree), s, t, pois)
-        text = serialize(road, sub, s, t, pois, route)
-        out = {"text": text, "route": route, "edges": sub, "tree": tree, "lam": lam, "repairs": repairs}
+        adj, wu = undirected(G, lam, tok)
+        try:
+            tree = steiner_mehlhorn(adj, wu, [s, t, *pois])
+        except ValueError:  # las restricciones separan a los terminales
+            return _infeasible()
+        res = ordered_route(G, tree_to_directed(G, tree) | extra, s, t, pois)
+        if res is None:
+            return _infeasible()
+        route, _, sub, repairs = res
+        text = serialize(G, sub, s, t, pois, route)
+        out = {"text": text, "route": route, "edges": sub, "tree": tree, "lam": lam, "repairs": repairs,
+               "feasible": True}
         if count_tokens(text) <= budget:
             out["fits"] = True
             return out
@@ -70,33 +108,49 @@ def m_steiner(road, s, t, pois, budget=inf, lambdas=LAMBDAS, tok=None):
     return out
 
 
-def optimal_route(road, s, t, pois):
-    """Referencia exacta: Held–Karp sobre distancias dirigidas de Dijkstra en el grafo completo.
-    Devuelve (costo, ruta)."""
-    from algorithms import held_karp
-    terms = [s] + list(pois) + [t]
+def m_plus(road, s, t, pois, **kw):
+    """M+ = M con la mejora L2 (ruta óptima dentro del subgrafo)."""
+    return m_steiner(road, s, t, pois, add_optimal=True, **kw)
+
+
+def optimal_route(road, s, t, pois, forbidden=None):
+    """Referencia exacta: Held–Karp sobre distancias dirigidas de Dijkstra en G_C completo.
+    Devuelve (costo, ruta), o (inf, None) si las restricciones dejan algún par sin camino."""
+    road = restrict(road, forbidden)
+    pois = normalize_query(s, t, pois)
+    if s == t and not pois:
+        return 0.0, [s]
+    pairs = needed_pairs(s, t, pois)
     D, P = {}, {}
-    for a in terms:
+    for a in dict.fromkeys(x for x, _ in pairs):
         dist, pred, _ = dijkstra(road.adj, [a])
-        for b in terms:
-            if b != a:
-                D[a, b], P[a, b] = dist.get(b, inf), walk_back(pred, b)
-    cost, order = held_karp(D, s, t, list(pois))
+        for x, b in pairs:
+            if x == a:
+                if b not in dist:
+                    return inf, None
+                D[a, b], P[a, b] = dist[b], walk_back(pred, b)
+    cost, order = held_karp(D, s, t, pois)
     route = [s]
     for a, b in zip(order, order[1:]):
         route += P[a, b][1:]
     return cost, route
 
 
-def optimal_cost(road, s, t, pois):
-    return optimal_route(road, s, t, pois)[0]
+def optimal_cost(road, s, t, pois, forbidden=None):
+    return optimal_route(road, s, t, pois, forbidden)[0]
 
 
-def ref_path(road, s, t, pois):
-    """Respuesta de referencia: solo la ruta óptima. Cota inferior de tokens; sin red alrededor."""
+def ref_path(road, s, t, pois, forbidden=None):
+    """REF: solo la ruta óptima, sin red alrededor. Es la referencia de CALIDAD (ρ = 1); no es una
+    cota inferior de tokens: una ruta más lenta puede serializarse con menos texto."""
+    road = restrict(road, forbidden)
+    pois = normalize_query(s, t, pois)
     route = optimal_route(road, s, t, pois)[1]
+    if route is None:
+        return _infeasible()
     edges = set(zip(route, route[1:]))
     return {"text": serialize(road, edges, s, t, pois, route), "route": route, "edges": edges}
 
 
-__all__ = ["b0_full", "b1_concat", "b2_corridor", "m_steiner", "optimal_cost", "optimal_route", "ref_path", "route_cost"]
+__all__ = ["b0_full", "b1_concat", "b2_corridor", "m_steiner", "m_plus", "optimal_cost", "optimal_route",
+           "ref_path", "route_cost", "NO_ROUTE"]

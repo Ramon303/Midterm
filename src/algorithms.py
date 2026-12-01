@@ -162,32 +162,91 @@ def held_karp(D, s, t, mids):
     return cost, [s] + order[::-1] + [t]
 
 
+# ---------------------------------------------------------------- Consulta y restricciones
+def normalize_query(s, t, pois):
+    """POI sin repetidos y sin s ni t, en el orden de la consulta (determinista)."""
+    return [p for p in dict.fromkeys(pois) if p != s and p != t]
+
+
+def needed_pairs(s, t, pois):
+    """Pares (a, b) cuya distancia consulta Held–Karp: de {s} ∪ P hacia P ∪ {t}, con a ≠ b.
+    Nunca t → x ni x → s: son (k+1)^2 - k pares en vez de los ℓ(ℓ-1) de todos contra todos."""
+    return [(a, b) for a in [s, *pois] for b in [*pois, t] if a != b]
+
+
+def restrict(road, forbidden):
+    """G_C: el grafo sin las aristas dirigidas prohibidas (p. ej. una calle que el usuario quiere evitar).
+    Sin restricciones devuelve el mismo objeto."""
+    if not forbidden:
+        return road
+    from road import Road
+    forbidden = set(forbidden)
+    keep = {e: t for e, t in road.w.items() if e not in forbidden}
+    return Road(keep, {e: road.name[e] for e in keep}, road.xy)
+
+
+def edges_named(road, names):
+    """Aristas dirigidas cuyas calles se llaman como alguno de names (\"evita Av. Constitución\")."""
+    names = set(names)
+    return {e for e, n in road.name.items() if n in names}
+
+
+def feasible_pairs(road, s, t, pois):
+    """True si cada par que Held–Karp necesita tiene camino dirigido en road. Tras aplicar
+    restricciones esto puede fallar, y entonces no hay ruta válida: se reporta en vez de inventarla."""
+    pois = normalize_query(s, t, pois)
+    for a in [s, *pois]:
+        dist, _, _ = dijkstra(road.adj, [a])
+        if any(b not in dist for x, b in needed_pairs(s, t, pois) if x == a):
+            return False
+    return True
+
+
 # ---------------------------------------------------------------- Ruta ordenada
 def ordered_route(road, sub_edges, s, t, pois, repair=True):
-    """Ruta s -> POI (orden óptimo) -> t usando solo aristas dirigidas de sub_edges.
-    Si falta un camino dirigido entre dos terminales (calles de un sentido), la reparación
-    añade el camino mínimo en el grafo completo. Devuelve (ruta, costo, sub_edges, reparaciones)
-    o None si no hay ruta y repair=False."""
-    sub = set(sub_edges)
-    terms = [s] + list(pois) + [t]
-    D, P, repairs = {}, {}, 0
-    for a in terms:
-        sub_adj = road.subgraph(sub).adj
-        dist, pred, _ = dijkstra(sub_adj, [a])
-        for b in terms:
-            if b == a:
+    """Ruta s -> POI (orden óptimo dentro de H) -> t usando solo aristas dirigidas de H = sub_edges.
+
+    Fase 1, reparación: para cada par que Held–Karp necesita y que H no conecta (calles de un
+    sentido), se agrega a H el camino mínimo en `road`. H solo crece, así que lo alcanzable sigue
+    siéndolo: basta una pasada. Tras cada reparación se recalcula el alcance desde a, porque el
+    camino agregado puede conectar otros terminales y evitar reparaciones de más.
+    Fase 2, distancias: con H ya fijo, un Dijkstra por terminal origen sobre el H final da D_H.
+    Held–Karp es exacto sobre D_H, que es la métrica del subgrafo que se entrega. (Corrige el M1,
+    donde D mezclaba distancias calculadas antes y después de modificar H.) Los Dijkstra de esta fase
+    no comparten estado: se pueden ejecutar en paralelo.
+
+    Devuelve (ruta, costo, H, reparaciones), o None si falta un camino y repair=False, o si el
+    camino no existe ni en `road` (restricciones que desconectan)."""
+    pois = normalize_query(s, t, pois)
+    if s == t and not pois:
+        return [s], 0.0, set(sub_edges), 0
+    pairs = needed_pairs(s, t, pois)
+    sources = list(dict.fromkeys(a for a, _ in pairs))
+    sub, repairs = set(sub_edges), 0
+    # Fase 1: reparar hasta que H conecte todos los pares necesarios.
+    for a in sources:
+        dist, _, _ = dijkstra(road.subgraph(sub).adj, [a])
+        for x, b in pairs:
+            if x != a or b in dist:
                 continue
-            if b not in dist:
-                if not repair:
-                    return None
-                fd, fp, _ = dijkstra(road.adj, [a], target=b)
-                path = walk_back(fp, b)
-                sub.update(zip(path, path[1:]))
-                repairs += 1
-                D[a, b], P[a, b] = fd[b], path
-            else:
+            if not repair:
+                return None
+            fd, fp, _ = dijkstra(road.adj, [a], target=b)
+            if b not in fd:
+                return None
+            path = walk_back(fp, b)
+            sub.update(zip(path, path[1:]))
+            repairs += 1
+            dist, _, _ = dijkstra(road.subgraph(sub).adj, [a])
+    # Fase 2: distancias sobre el H final.
+    H = road.subgraph(sub).adj
+    D, P = {}, {}
+    for a in sources:
+        dist, pred, _ = dijkstra(H, [a])
+        for x, b in pairs:
+            if x == a:
                 D[a, b], P[a, b] = dist[b], walk_back(pred, b)
-    cost, order = held_karp(D, s, t, list(pois))
+    cost, order = held_karp(D, s, t, pois)
     route = [s]
     for a, b in zip(order, order[1:]):
         route += P[a, b][1:]
