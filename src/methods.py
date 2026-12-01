@@ -1,13 +1,14 @@
 """Métodos comparados. Cada uno devuelve el texto que iría al prompt y, si aplica, la ruta.
 B0 grafo completo · B1 caminos mínimos concatenados en el orden de la consulta ·
 B2 recuperación local tipo RAG (corredor espacial) · M Steiner consciente de tokens + ruta ordenada ·
-M+ = M con la ruta óptima agregada al subgrafo (L2) · REF solo la ruta óptima (referencia de calidad).
+M+ = M con la ruta óptima agregada al subgrafo (L2) · REF solo la ruta óptima (referencia de calidad) ·
+B3 clásico de clase: Dijkstra + vecino más cercano (greedy) + 2-opt (hill-climbing), solo la ruta.
 Todos aceptan `forbidden`: aristas dirigidas prohibidas (restricciones C); se trabaja sobre G_C."""
 from math import cos, radians, inf
 
 from algorithms import (dijkstra, walk_back, undirected, steiner_mehlhorn, ordered_route,
                         tree_to_directed, route_cost, held_karp, restrict, normalize_query,
-                        needed_pairs)
+                        needed_pairs, nearest_neighbor_order, two_opt)
 from serialize import serialize, count_tokens, edge_token_cost
 
 LAMBDAS = (0.0, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0)
@@ -113,13 +114,9 @@ def m_plus(road, s, t, pois, **kw):
     return m_steiner(road, s, t, pois, add_optimal=True, **kw)
 
 
-def optimal_route(road, s, t, pois, forbidden=None):
-    """Referencia exacta: Held–Karp sobre distancias dirigidas de Dijkstra en G_C completo.
-    Devuelve (costo, ruta), o (inf, None) si las restricciones dejan algún par sin camino."""
-    road = restrict(road, forbidden)
-    pois = normalize_query(s, t, pois)
-    if s == t and not pois:
-        return 0.0, [s]
+def _pair_paths(road, s, t, pois):
+    """Distancias y caminos mínimos en `road` para los pares que consulta el orden de visita.
+    Devuelve (D, P) o None si algún par no tiene camino."""
     pairs = needed_pairs(s, t, pois)
     D, P = {}, {}
     for a in dict.fromkeys(x for x, _ in pairs):
@@ -127,13 +124,50 @@ def optimal_route(road, s, t, pois, forbidden=None):
         for x, b in pairs:
             if x == a:
                 if b not in dist:
-                    return inf, None
+                    return None
                 D[a, b], P[a, b] = dist[b], walk_back(pred, b)
-    cost, order = held_karp(D, s, t, pois)
-    route = [s]
+    return D, P
+
+
+def _stitch(P, order):
+    route = [order[0]]
     for a, b in zip(order, order[1:]):
         route += P[a, b][1:]
-    return cost, route
+    return route
+
+
+def optimal_route(road, s, t, pois, forbidden=None):
+    """Referencia exacta: Held–Karp sobre distancias dirigidas de Dijkstra en G_C completo.
+    Devuelve (costo, ruta), o (inf, None) si las restricciones dejan algún par sin camino."""
+    road = restrict(road, forbidden)
+    pois = normalize_query(s, t, pois)
+    if s == t and not pois:
+        return 0.0, [s]
+    res = _pair_paths(road, s, t, pois)
+    if res is None:
+        return inf, None
+    D, P = res
+    cost, order = held_karp(D, s, t, pois)
+    return cost, _stitch(P, order)
+
+
+def b3_greedy_2opt(road, s, t, pois, forbidden=None):
+    """B3, clásico de clase: mismas distancias de Dijkstra que REF, pero el orden de los POI sale de
+    vecino más cercano (greedy, O(k^2)) mejorado con 2-opt (hill-climbing) en vez de Held–Karp
+    (exacto, O(2^k k^2)). Entrega solo la ruta. Mide cuánto aporta el orden exacto."""
+    road = restrict(road, forbidden)
+    pois = normalize_query(s, t, pois)
+    if s == t and not pois:
+        route = [s]
+    else:
+        res = _pair_paths(road, s, t, pois)
+        if res is None:
+            return _infeasible()
+        D, P = res
+        _, order = two_opt(D, nearest_neighbor_order(D, s, t, pois))
+        route = _stitch(P, order)
+    edges = set(zip(route, route[1:]))
+    return {"text": serialize(road, edges, s, t, pois, route), "route": route, "edges": edges}
 
 
 def optimal_cost(road, s, t, pois, forbidden=None):
@@ -152,5 +186,5 @@ def ref_path(road, s, t, pois, forbidden=None):
     return {"text": serialize(road, edges, s, t, pois, route), "route": route, "edges": edges}
 
 
-__all__ = ["b0_full", "b1_concat", "b2_corridor", "m_steiner", "m_plus", "optimal_cost", "optimal_route",
-           "ref_path", "route_cost", "NO_ROUTE"]
+__all__ = ["b0_full", "b1_concat", "b2_corridor", "b3_greedy_2opt", "m_steiner", "m_plus", "optimal_cost",
+           "optimal_route", "ref_path", "route_cost", "NO_ROUTE"]

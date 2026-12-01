@@ -1,0 +1,16 @@
+{
+  "declarados": "2026-12-01, antes del benchmark final. Mismos valores del paper del M1 (sección M3); no se ajustan después de ver resultados.",
+  "objetivo": "Minimizar los tokens de entrada que la herramienta agrega al prompt (f1), sujeto a los umbrales de calidad y consistencia.",
+  "restriccion_de_recursos": "Presupuesto B de tokens por respuesta de la herramienta: sin límite, 2000, 1000 y 500 (config.json).",
+  "algoritmo": {
+    "rutas_validas_min": 1.0,
+    "cobertura_poi_min": 1.0,
+    "rho_p95_max": 1.10,
+    "restricciones_respetadas_min": 1.0,
+    "determinismo_min": 1.0
+  },
+  "llm": {
+    "fidelidad_T0_min": 0.95,
+    "consistencia_T0_min": 0.90
+  }
+}

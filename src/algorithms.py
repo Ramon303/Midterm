@@ -162,6 +162,40 @@ def held_karp(D, s, t, mids):
     return cost, [s] + order[::-1] + [t]
 
 
+# ---------------------------------------------------------------- Clásico de clase: greedy + 2-opt
+def nearest_neighbor_order(D, s, t, mids):
+    """Algoritmo ávido (módulo 1): desde s, ir siempre al POI pendiente más cercano; al final, t.
+    O(k^2). Empates por posición en mids (determinista)."""
+    order, cur, left = [s], s, list(mids)
+    while left:
+        nxt = min(left, key=lambda p: (D[cur, p], left.index(p)))
+        order.append(nxt)
+        left.remove(nxt)
+        cur = nxt
+    return order + [t]
+
+
+def path_cost(D, order):
+    return sum(D[a, b] for a, b in zip(order, order[1:]))
+
+
+def two_opt(D, order):
+    """Mejora iterativa / hill-climbing (módulo 5): invierte el tramo order[i..j] mientras baje el
+    costo, con s y t fijos. Primera mejora, recorrido en orden fijo: determinista. Como D es dirigida,
+    se evalúa el costo completo del orden candidato. Termina en un óptimo local 2-opt."""
+    best, best_cost = list(order), path_cost(D, order)
+    improved = True
+    while improved:
+        improved = False
+        for i in range(1, len(best) - 2):
+            for j in range(i + 1, len(best) - 1):
+                cand = best[:i] + best[i:j + 1][::-1] + best[j + 1:]
+                c = path_cost(D, cand)
+                if c < best_cost - 1e-12:
+                    best, best_cost, improved = cand, c, True
+    return best_cost, best
+
+
 # ---------------------------------------------------------------- Consulta y restricciones
 def normalize_query(s, t, pois):
     """POI sin repetidos y sin s ni t, en el orden de la consulta (determinista)."""
