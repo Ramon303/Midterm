@@ -232,7 +232,7 @@ narra el LLM y la de la ruta que recibió.
 
 **Recorrido completo por MCP** (`results/llm/mcp_demo.json`): el LLM decidió llamar a `plan_route` con las
 coordenadas correctas; la consulta completa tardó 26.1 s. `plan_route` tarda 4.6 ms directo y 7.7 ms por MCP:
-el costo de comunicación de MCP es 3.1 ms, menos del 0.02% del tiempo total, que domina el LLM.git status
+el costo de comunicación de MCP es 3.1 ms, menos del 0.02% del tiempo total, que domina el LLM. 
 
 ### 7.5 Umbrales declarados antes de correr
 
