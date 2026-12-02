@@ -7,10 +7,12 @@ compacto de plan_route (M+ con la política de presupuesto).
 Uso directo (stdio, lo lanza el cliente): python src/mcp_server.py
 Requiere: pip install -r requirements-llm.txt"""
 import sys
+import warnings
 from math import cos, radians
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+warnings.filterwarnings("ignore")  # en stdio, stdout es del protocolo; no queremos ruido en stderr
 
 from mcp.server.fastmcp import FastMCP  # noqa: E402
 
@@ -18,7 +20,7 @@ from algorithms import edges_named  # noqa: E402
 from serialize import edge_token_cost  # noqa: E402
 from system import plan_route as _plan_route  # noqa: E402
 
-mcp = FastMCP("rutas-steiner")
+mcp = FastMCP("rutas-steiner", log_level="WARNING")
 _CACHE = {}
 
 
@@ -58,4 +60,6 @@ def plan_route(zona: str, origen: list[float], destino: list[float], pois: list[
 
 
 if __name__ == "__main__":
+    for z in sys.argv[1:]:  # zonas a precargar antes de aceptar llamadas, p. ej. "tec"
+        _road(z)
     mcp.run()  # transporte stdio

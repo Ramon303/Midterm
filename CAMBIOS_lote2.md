@@ -27,7 +27,7 @@
 En todos los niveles ρ = 1. El nivel "ruta con contexto mínimo" que habíamos platicado se quitó: no
 hay una forma algorítmica clara de definirlo, y λ no reduce tokens (resultado negativo del M1).
 
-## Seguimiento 📌 (lo que deben saber explicar)
+## Seguimiento 📌 
 
 Dos cambios del usuario, medidos sin LLM:
 - **"Mejor visita primero el POI p"**: M y M+ lo resuelven en el **100%** de los casos *por construcción*

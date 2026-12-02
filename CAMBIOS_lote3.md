@@ -39,7 +39,7 @@ omite tramos cortos. Ajustes finales, **sin tocar el umbral**:
 | `requirements-llm.txt` | Paquetes extra para MCP |
 | `tests/test_llm_metrics.py` | 5 pruebas de las métricas (no necesitan Ollama) |
 
-## Qué mide (lo que pidió el profe en el documento del M1)
+## Qué mide 
 
 | Pide | Cómo se mide |
 |---|---|

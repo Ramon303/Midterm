@@ -1,0 +1,41 @@
+{
+  "query": "Estoy en el Tec de Monterrey (25.6515, -100.2895) y quiero ir a (25.6435, -100.2850) pasando antes por (25.6560, -100.2830) y por (25.6470, -100.2930). Zona: tec. ¿Por dónde me voy? Responde con una lista corta de calles.",
+  "tools": [
+    "plan_route"
+  ],
+  "primera_llamada_s": 0.01,
+  "tool_text_tokens": 614,
+  "mcp_ms_mediana": 7.71,
+  "llm_called_tool": true,
+  "llm_tool_args": {
+    "zona": "tec",
+    "origen": [
+      25.6515,
+      -100.2895
+    ],
+    "destino": [
+      25.6435,
+      -100.285
+    ],
+    "pois": [
+      [
+        25.656,
+        -100.283
+      ],
+      [
+        25.647,
+        -100.293
+      ]
+    ],
+    "presupuesto": null,
+    "evitar_calles": null
+  },
+  "end_to_end_s": 26.13,
+  "answer": "Basándome en la información proporcionada, te sugiero seguir estas calles para llegar a tu destino:\n\n1. Avenida Junco de la Vega\n2. Avenida Luis Elizondo\n3. Calle Filósofos\n4. Técnicos\n5. Calle Filósofos\n6. Avenida del Estado\n7. Avenida Fernando García Roel\n8. Avenida Ricardo Covarrubias\n9. Avenida Luis Elizondo\n10. Calle Jesús Cantú Leal\n11. Boca Negra\n12. Privada Cuernavaca\n13. Boca Negra\n14. Calle Jesús Cantú Leal\n15. Avenida Luis Elizondo\n16. Calle Kiel\n17. Porto Alegre\n18. Calle Dover\n19. Playa Hornos\n20. Avenida Junco de la Vega\n21. Nápoles\n22. Tokio\n23. Hamburgo\n24. Galicia\n25. Privada Galicia\n\nRecuerda que este es un itinerario aproximado y puede que necesites ajustes según la situación del tráfico y otros factores.",
+  "tokens_llm": {
+    "entrada": 1578,
+    "salida": 384
+  },
+  "directo_ms_mediana": 4.59,
+  "overhead_mcp_ms": 3.12
+}
