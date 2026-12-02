@@ -230,8 +230,9 @@ narra el LLM y la de la ruta que recibió.
 - **El algoritmo es determinista y el LLM no:** el algoritmo tomó las mismas decisiones en 150 de 150
   consultas entre procesos; el LLM, aun a T = 0, repitió la misma respuesta solo en el 53–93% de los pares.
 
-El recorrido completo por MCP (usuario → LLM → `plan_route` → LLM) y el costo de comunicación de MCP están en
-`results/llm/mcp_demo.json`.
+**Recorrido completo por MCP** (`results/llm/mcp_demo.json`): el LLM decidió llamar a `plan_route` con las
+coordenadas correctas; la consulta completa tardó 26.1 s. `plan_route` tarda 4.6 ms directo y 7.7 ms por MCP:
+el costo de comunicación de MCP es 3.1 ms, menos del 0.02% del tiempo total, que domina el LLM.git status
 
 ### 7.5 Umbrales declarados antes de correr
 
